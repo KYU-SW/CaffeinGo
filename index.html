@@ -1,0 +1,1317 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>CaffeinGO — 내 몸의 카페인 농도</title>
+<style>
+:root{
+  --bg:#14110d; --card:#1e1913; --card2:#262019;
+  --text:#f4ede1; --muted:#ab9d89;
+  --amber:#f2a93b; --amber-d:#c97f1e;
+  --green:#82c975; --blue:#7aa8f0; --red:#f07a7a;
+  --line:#3a2f22;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;
+  line-height:1.55;padding-bottom:56px}
+.wrap{max-width:860px;margin:0 auto;padding:0 18px}
+header.hero{padding:34px 0 6px}
+header.hero h1{font-size:30px;letter-spacing:-.5px}
+header.hero h1 .go{color:var(--amber)}
+header.hero p{color:var(--muted);font-size:14px;margin-top:6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;
+  padding:20px;margin-top:14px}
+.card h2{font-size:16px;margin-bottom:4px}
+.card .desc{font-size:13px;color:var(--muted);margin-bottom:12px}
+details.card summary{cursor:pointer;font-size:16px;font-weight:700;list-style:none}
+details.card summary::-webkit-details-marker{display:none}
+details.card summary .sub{display:block;font-size:12.5px;color:var(--muted);font-weight:400;margin-top:4px}
+details.card summary::after{content:"＋";float:right;color:var(--muted)}
+details.card[open] summary::after{content:"－"}
+
+/* 항목별 탭 */
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:14px 0 2px;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab-btn{flex:1 0 auto;background:var(--card);border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:10px 14px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit}
+.tab-btn[aria-selected="true"]{background:var(--amber);border-color:var(--amber);color:#1a1208}
+[data-tab-panel][hidden]{display:none!important}
+
+/* 상태 히어로 */
+.verdict{border-left:5px solid var(--muted)}
+.verdict.good{border-left-color:var(--green)}
+.verdict.wait{border-left-color:var(--amber)}
+.verdict.bad{border-left-color:var(--red)}
+.verdict .v-k{font-size:12.5px;color:var(--muted)}
+.verdict .v-t{font-size:26px;font-weight:800;letter-spacing:-.5px;margin:4px 0 6px}
+.verdict.good .v-t{color:var(--green)}
+.verdict.wait .v-t{color:var(--amber)}
+.verdict.bad .v-t{color:var(--red)}
+.verdict .v-s{font-size:14px;color:var(--muted)}
+.s-row{display:flex;gap:12px;margin:10px 0 4px}
+.s-row>div{flex:1;background:var(--card2);border-radius:12px;padding:10px 8px;text-align:center}
+.s-row .lbl{font-size:12px;color:var(--muted);margin:0 0 4px}
+.s-row .big{font-size:20px;font-weight:800;margin:0}
+.s-v{font-size:20px;font-weight:800;margin:0}
+.s-v.good{color:var(--green)}.s-v.wait{color:var(--amber)}.s-v.bad{color:var(--red)}
+.meter{position:relative;height:12px;background:var(--card2);border-radius:999px;margin-top:14px;overflow:visible}
+.meter-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,var(--amber-d),var(--amber));
+  transition:width .4s;max-width:100%}
+.meter-th{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--red)}
+.meter-labels{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);margin-top:6px}
+
+/* 타임라인 */
+.tl{position:relative;height:58px;background:var(--card2);border-radius:12px;margin-top:6px;overflow:hidden}
+.tl .sleep{position:absolute;top:0;bottom:0;background:rgba(122,168,240,.13)}
+.tl .mk{position:absolute;top:8px;bottom:8px;width:3px;border-radius:2px;transform:translateX(-50%)}
+.tl .mk.m-wake,.tl .mk.m-bed{background:var(--blue)}
+.tl .mk.m-best{background:var(--green)}
+.tl .mk.m-cut{background:var(--amber)}
+.tl .now{position:absolute;top:0;bottom:0;width:2px;background:#fff;transform:translateX(-50%)}
+.tl .now::after{content:"";position:absolute;top:-1px;left:50%;transform:translateX(-50%);
+  width:9px;height:9px;border-radius:50%;background:#fff}
+.tl .dose{position:absolute;top:50%;width:11px;height:11px;border-radius:50%;
+  background:var(--amber);border:2px solid #14110d;transform:translate(-50%,-50%)}
+.tl-scale{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:6px}
+.tl-times{font-size:13.5px;margin-top:10px;line-height:2}
+.tl-times .t-wake,.tl-times .t-bed{color:var(--blue);font-weight:700}
+.tl-times .t-best{color:var(--green);font-weight:700}
+.tl-times .t-cut{color:var(--amber);font-weight:700}
+
+/* 빠른 기록 */
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
+.chip{background:var(--card2);border:1px solid var(--line);color:var(--text);
+  border-radius:999px;padding:11px 16px;font-size:14px;cursor:pointer}
+.chip small{color:var(--muted);font-size:12px;margin-left:4px}
+.chip:active{background:var(--amber);border-color:var(--amber);color:#1a1208}
+.chip:active small{color:#1a1208}
+.chip.more{border-style:dashed;color:var(--muted)}
+.chip.on{background:var(--amber);border-color:var(--amber);color:#1a1208;font-weight:700}
+.chip.on small{color:#1a1208}
+.record-box{margin-top:14px;border-top:1px solid var(--line);padding-top:14px}
+.record-box h3{font-size:15px;margin-bottom:8px}
+.record-row{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end;margin-top:10px}
+.record-row .add{background:var(--amber);color:#1a1208;border:none;border-radius:12px;padding:12px 18px;font-size:15px;font-weight:800;cursor:pointer;font-family:inherit}
+@media(max-width:560px){.record-row{grid-template-columns:1fr}.record-row .add{width:100%}}
+.custom{display:flex;gap:8px;margin-top:10px}
+.custom[hidden]{display:none}
+.custom input{background:var(--card2);border:1px solid var(--line);color:var(--text);
+  border-radius:10px;padding:10px 12px;font-size:15px;flex:1;min-width:0}
+.custom button{background:var(--amber);color:#1a1208;border:none;border-radius:10px;
+  padding:10px 18px;font-size:15px;font-weight:700;cursor:pointer}
+.doses{margin-top:12px;display:flex;flex-direction:column;gap:8px}
+.dose{display:flex;align-items:center;gap:10px;background:var(--card2);
+  border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:14px}
+.dose input.t{font-weight:700;color:var(--amber);min-width:60px;background:transparent;
+  border:1px solid transparent;border-radius:8px;padding:2px 4px;font-size:14px;font-family:inherit}
+.dose input.t:hover{border-color:var(--line)}
+.dose input.t:focus{border-color:var(--amber);outline:none;background:var(--card)}
+.dose .m{color:var(--muted);font-size:13px}
+.dose button{margin-left:auto;background:none;border:none;color:var(--muted);
+  font-size:18px;cursor:pointer;padding:2px 8px}
+.dose button:hover{color:var(--red)}
+
+/* 그래프 */
+#graph{width:100%;height:280px;display:block;touch-action:none}
+.gwrap{position:relative}
+.gpan{display:flex;gap:8px;justify-content:center;margin:10px 0 2px}
+.gpan button{background:var(--card2);border:1px solid var(--line);color:var(--text);
+  border-radius:10px;padding:7px 14px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit}
+.gpan button:active{transform:scale(.96)}
+#tip{position:absolute;pointer-events:none;background:#0d0b09;border:1px solid var(--line);
+  border-radius:10px;padding:8px 10px;font-size:12px;display:none;white-space:nowrap;z-index:5}
+#tip b{color:var(--amber)}
+.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--muted);margin-top:10px}
+.legend i{display:inline-block;width:22px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+
+/* 카페인 줄이기 플랜 */
+.plan-today{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+.plan-today h3,.plan-box h3{font-size:14px;margin-bottom:8px}
+.plan-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+.plan-box{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:14px}
+.plan-box .field{margin-bottom:10px}
+.plan-days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:8px}
+.plan-day{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:7px 4px;text-align:center;font-size:11.5px;color:var(--muted)}
+.plan-day b{display:block;color:var(--text);font-size:13px;margin-top:2px}
+.plan-day.today{border-color:var(--amber)}
+.plan-progress{height:12px;background:var(--card);border-radius:999px;overflow:hidden;margin:8px 0 6px}
+.plan-progress i{display:block;height:100%;background:linear-gradient(90deg,var(--amber-d),var(--amber));border-radius:999px}
+.plan-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.plan-btn{background:var(--amber);color:#1a1208;border:none;border-radius:10px;padding:10px 14px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit}
+.plan-btn.sub{background:var(--card);color:var(--text);border:1px solid var(--line)}
+.plan-btn:disabled{opacity:.45;cursor:not-allowed}
+.stage-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.stage{display:grid;grid-template-columns:86px 92px 1fr auto;gap:10px;align-items:start;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:11px 12px;font-size:13px}
+.stage .st-name{font-weight:800}
+.stage .st-goal{color:var(--amber);font-weight:800}
+.stage .st-status{white-space:nowrap;color:var(--muted);font-size:12px;border:1px solid var(--line);border-radius:999px;padding:3px 8px}
+.stage.current{border-color:var(--amber)}
+.stage.done{opacity:.72}
+.stage .st-check{display:block;color:var(--muted);font-size:12px;margin-top:3px}
+.check-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.check-chip{background:var(--card);border:1px solid var(--line);color:var(--text);border-radius:999px;padding:8px 12px;font-size:13px;cursor:pointer;font-family:inherit}
+.check-chip.on{background:var(--amber);border-color:var(--amber);color:#1a1208;font-weight:700}
+.check-label{display:flex;gap:7px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:8px 12px;font-size:13px;cursor:pointer}
+.check-label input{accent-color:var(--amber)}
+@media(max-width:640px){.plan-grid{grid-template-columns:1fr}.plan-days{grid-template-columns:repeat(4,1fr)}.stage{grid-template-columns:1fr}.stage .st-status{justify-self:start}}
+
+/* 내 몸 정보 */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.field label{font-size:13px;color:var(--muted)}
+.field input,.field select{background:var(--card2);border:1px solid var(--line);
+  color:var(--text);border-radius:10px;padding:10px 12px;font-size:15px;width:100%}
+.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+@media(max-width:560px){.row3{grid-template-columns:1fr 1fr}}
+.seg{display:flex;gap:8px}
+.seg button{flex:1;background:var(--card2);border:1px solid var(--line);color:var(--muted);
+  border-radius:10px;padding:10px;font-size:15px;cursor:pointer}
+.seg button.on{background:var(--amber);border-color:var(--amber);color:#1a1208;font-weight:700}
+.derived{font-size:12.5px;color:var(--muted);margin-top:4px}
+.derived b{color:var(--amber)}
+
+.model{font-size:13.5px;color:var(--muted)}
+.model li{margin:7px 0 7px 18px}
+.model b{color:var(--text);font-weight:600}
+.note{font-size:12.5px;color:var(--muted);background:var(--card2);border:1px dashed var(--line);
+  border-radius:10px;padding:10px 12px;margin-top:12px}
+.evi{list-style:none}
+.evi li{margin:12px 0;font-size:14px}
+.evi b{color:var(--amber)}
+.evi .src{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+table.diff{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}
+table.diff th,table.diff td{border:1px solid var(--line);padding:9px 10px;text-align:left;vertical-align:top}
+table.diff th:first-child,table.diff td:first-child{width:72px;color:var(--muted);font-size:12.5px}
+table.diff th{background:var(--card2);font-size:12.5px;color:var(--muted)}
+table.diff th.me{background:var(--amber);color:#1a1208}
+table.diff td.me{font-weight:700;color:var(--amber)}
+footer{margin-top:28px;text-align:center;color:var(--muted);font-size:12.5px}
+.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);
+  background:#0d0b09;border:1px solid var(--amber-d);color:var(--text);
+  border-radius:999px;padding:11px 22px;font-size:14px;opacity:0;pointer-events:none;
+  transition:all .25s;z-index:50;white-space:nowrap}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:20px;z-index:80}
+.modal-backdrop[hidden]{display:none}
+.modal{width:min(420px,100%);background:var(--card);border:1px solid var(--amber-d);border-radius:18px;padding:20px;box-shadow:0 18px 50px rgba(0,0,0,.45)}
+.modal h3{font-size:18px;margin-bottom:8px;color:var(--amber)}
+.modal p{font-size:14px;color:var(--text);line-height:1.6}
+.modal button{margin-top:16px;width:100%;background:var(--amber);color:#1a1208;border:none;border-radius:12px;padding:12px;font-size:15px;font-weight:800;cursor:pointer;font-family:inherit}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <h1>Caffein<span class="go">GO</span></h1>
+  <p>마신 커피를 입력하면, 잘 시간과 일어날 시간을 알려줘요</p>
+</header>
+
+<nav class="tabs" role="tablist" aria-label="CaffeinGO 항목">
+  <button type="button" class="tab-btn" role="tab" data-tab="today" aria-selected="true">오늘</button>
+  <button type="button" class="tab-btn" role="tab" data-tab="reduction" aria-selected="false">줄이기</button>
+  <button type="button" class="tab-btn" role="tab" data-tab="analysis" aria-selected="false">분석</button>
+  <button type="button" class="tab-btn" role="tab" data-tab="settings" aria-selected="false">내 몸·계산</button>
+</nav>
+
+<section class="card verdict" id="verdictCard" data-tab-panel="today">
+  <div class="v-k">지금 내 카페인 상태</div>
+  <div class="v-t" id="vTitle">–</div>
+  <div class="v-s" id="vSub"></div>
+  <div class="meter">
+    <div class="meter-fill" id="meterFill" style="width:0%"></div>
+    <div class="meter-th" id="meterTh"></div>
+  </div>
+  <div class="meter-labels"><span>0</span><span>효과 종료 기준 1.0mg/L</span><span id="meterMax"></span></div>
+</section>
+
+<section class="card" id="planCard" data-tab-panel="today">
+  <h2>🌙 최적 수면 플랜</h2>
+  <p class="desc">마신 카페인을 기준으로, 방해받지 않고 잘 수 있는 시간을 계산해요.</p>
+  <div class="s-row">
+    <div><p class="lbl">최적 취침시간</p><p class="big" id="planBed">–</p></div>
+    <div><p class="lbl">권장 수면시간</p><p class="big">7시간 30분</p></div>
+    <div><p class="lbl">기상시간</p><p class="big" id="planWake">–</p></div>
+  </div>
+  <p class="desc" id="planSub"></p>
+</section>
+
+<section class="card" id="sleepCard" data-tab-panel="today">
+  <h2>😴 취침 시 예상</h2>
+  <p class="desc">취침 시간의 카페인 농도로 수면을 예상해요.</p>
+  <div class="s-row">
+    <div><p class="lbl">취침 시간</p><p class="big" id="sleepTime">–</p></div>
+    <div><p class="lbl">취침 시 농도</p><p class="big" id="sleepConc">–</p></div>
+    <div><p class="lbl">수면 판정</p><p class="s-v" id="sleepVerdict">–</p></div>
+  </div>
+  <p class="desc" id="sleepSub"></p>
+</section>
+
+<section class="card" id="bedtimeGuideCard" data-tab-panel="today">
+  <h2>🕘 평균 취침시간 기준</h2>
+  <p class="desc">카페인을 기록할 때마다 평균 취침시간에 얼마나 남는지 계산해요. 다음 카페인이 취침시간을 넘길 것 같으면 팝업으로 알려줘요.</p>
+  <div class="field"><label>평균 취침시간</label><input id="avgBedInput" type="time"></div>
+  <div class="record-box">
+    <h3>카페인 기록</h3>
+    <div class="chips" id="chips"></div>
+    <div class="record-row">
+      <div class="field"><label>잔 수</label>
+        <div class="seg" id="cupSeg">
+          <button type="button" data-cups="1">1잔</button>
+          <button type="button" data-cups="2">2잔</button>
+          <button type="button" data-cups="3">3잔</button>
+          <button type="button" data-cups="4">4잔</button>
+        </div>
+      </div>
+      <button type="button" class="add" id="recordBtn">기록하기</button>
+    </div>
+    <div class="custom" id="customRow" hidden>
+      <input type="time" id="cTime" aria-label="마신 시간">
+      <input type="number" id="cMg" placeholder="카페인 mg (예: 150)" min="1" max="1000" aria-label="카페인 함량">
+      <button id="cAdd">추가</button>
+    </div>
+    <div class="doses" id="doseList"></div>
+  </div>
+  <div class="s-row">
+    <div><p class="lbl">평균 취침</p><p class="big" id="guideBed">–</p></div>
+    <div><p class="lbl">취침 시 농도</p><p class="big" id="guideBedConc">–</p></div>
+    <div><p class="lbl">+2시간 농도</p><p class="big" id="guideLateConc">–</p></div>
+  </div>
+  <div class="s-row">
+    <div><p class="lbl">오늘 총량</p><p class="big" id="guideTodayTotal">–</p></div>
+    <div><p class="lbl">다음 기준량</p><p class="big" id="guideNextLimit">–</p></div>
+    <div><p class="lbl">상태</p><p class="big" id="guideStatus">–</p></div>
+  </div>
+  <p class="desc" id="guideSub"></p>
+</section>
+
+<section class="card" id="reductionCard" data-tab-panel="reduction" hidden>
+  <h2>🌿 카페인 줄이기 플랜</h2>
+  <p class="desc">지금 섭취량을 먼저 살펴보고, 무리하지 않는 속도로 오늘의 목표를 이어가는 감량 여정이에요.</p>
+  <div class="plan-today" id="planToday" aria-live="polite"></div>
+  <div class="plan-grid">
+    <div class="plan-box">
+      <h3>최근 7일 기준선</h3>
+      <div id="baselineBox"></div>
+    </div>
+    <div class="plan-box">
+      <h3>목표 정하기</h3>
+      <div class="field"><label>목표 방식</label>
+        <div class="seg" id="goalTypeSeg"><button type="button" data-goal="recommended">권장 범위</button><button type="button" data-goal="custom">직접 설정</button></div>
+      </div>
+      <div class="field"><label>직접 설정 목표량 (mg)</label><input id="customGoal" type="number" min="0" max="1000" step="5" placeholder="예: 250"></div>
+      <div class="field"><label>감량 속도</label>
+        <div class="seg" id="speedSeg"><button type="button" data-speed="slow">천천히</button><button type="button" data-speed="normal">보통</button></div>
+      </div>
+      <label class="check-label"><input id="cautionCheck" type="checkbox"> 임신·수유 중이거나 질환·복용약이 있어요</label>
+      <p class="desc" id="cautionNote" style="margin-top:8px"></p>
+      <div class="plan-actions" id="planControls"></div>
+    </div>
+  </div>
+  <div id="planStages"></div>
+  <div id="checkinBox"></div>
+  <p class="note">건강한 성인의 일반 참고 기준은 하루 400mg 이하예요. 다만 이 숫자가 모든 사람에게 같은 목표는 아니에요. 임신·수유 중인 분, 청소년, 질환이 있거나 관련 약을 복용 중인 분은 전문가와 먼저 상의해 주세요. 이 플랜은 의료 진단이나 치료 처방이 아니라 자기 관리용 참고 도구예요. 불편한 증상이 심하거나 오래 이어지면 무리하지 말고 의료 전문가와 상담해 주세요.</p>
+</section>
+
+<section class="card" id="timelineCard" data-tab-panel="today">
+  <h2>오늘의 타임라인</h2>
+  <p class="desc">기상부터 취침까지, 커피와 관련된 오늘의 시각들입니다.</p>
+  <div class="tl" id="timeline"></div>
+  <div class="tl-scale"><span>0시</span><span>6시</span><span>12시</span><span>18시</span><span>24시</span></div>
+  <div class="tl-times" id="tlTimes"></div>
+</section>
+
+<section class="card" id="graphCard" data-tab-panel="analysis" hidden>
+  <h2>상세 농도 곡선</h2>
+  <p class="desc">좌우로 밀어서 이전·다음 시간대를 볼 수 있어요. 점을 터치하면 시각별 농도가 나와요.</p>
+  <div class="gwrap">
+    <canvas id="graph"></canvas>
+    <div id="tip"></div>
+  </div>
+  <div class="gpan">
+    <button id="panL">◀ 6시간</button>
+    <button id="panToday" hidden>오늘로</button>
+    <button id="panR">6시간 ▶</button>
+  </div>
+  <div class="legend">
+    <span><i style="background:#f2a93b"></i>혈중 농도</span>
+    <span><i style="background:#f07a7a"></i>효과 종료 기준 1.0mg/L</span>
+    <span><i style="background:#82c975"></i>최적 시각</span>
+    <span><i style="background:#f2a93b;opacity:.5"></i>마감 시각</span>
+    <span><i style="background:#7aa8f0"></i>수면 시간대</span>
+    <span><i style="background:#7aa8f0"></i>최적 취침 (곡선과 기준선의 접점)</span>
+  </div>
+</section>
+
+<section class="card" id="compareCard" data-tab-panel="analysis" hidden>
+  <h2>⚖️ 내 몸 기준, 얼마나 다를까요?</h2>
+  <p class="desc">같은 커피 한 잔도 몸마다 다르게 남아요. 아메리카노 1잔(150mg)을 16:00에 마셨다고 가정했을 때, 취침 시간의 농도를 비교해요.</p>
+  <div class="s-row">
+    <div><p class="lbl">내 몸</p><p class="big" id="cmpMine">–</p></div>
+    <div><p class="lbl">평균 성인</p><p class="big" id="cmpAvg">–</p></div>
+  </div>
+  <p class="desc" id="cmpSub"></p>
+</section>
+
+<section class="card" id="evidenceCard" data-tab-panel="analysis" hidden>
+  <h2>⚠️ 카페인, 왜 조심해야 할까요?</h2>
+  <p class="desc">카페인은 잠들기 전 6시간 전에 마셔도 수면을 방해한다는 연구 결과가 있어요.</p>
+  <ul class="evi">
+    <li><b>취침 6시간 전 커피도 수면을 40분 넘게 줄입니다.</b> 400mg을 취침 6시간 전에 마신 참가자는 객관적 측정에서 수면 시간이 줄고 깊은 잠이 감소했어요. 그런데 본인은 “잘 잤다”고 느꼈습니다.<span class="src">Drake 외, 2013, Journal of Clinical Sleep Medicine</span></li>
+    <li><b>평균 수면 단축 45분.</b> 24개 연구를 합친 메타분석에서 카페인은 총 수면 시간을 평균 45분 줄였고, 커피 1잔(약 107mg)은 취침 8.8시간 전에 마셔야 수면 단축이 없었습니다.<span class="src">Gardiner 외, 2023, Sleep Medicine Reviews</span></li>
+    <li><b>하루 400mg이 기준입니다.</b> 미국 FDA와 유럽 EFSA는 건강한 성인 기준 하루 400mg까지를 제시합니다. 이를 넘기면 불안·두근거림·수면 방해가 흔해져요.<span class="src">FDA “Spilling the Beans” · EFSA, 2015</span></li>
+    <li><b>같은 커피, 몸마다 다릅니다.</b> 카페인 반감기는 평균 5시간이지만 사람마다 3~7시간으로 달라요. 간 효소 CYP1A2 유전자 때문에 인구의 절반 가까이는 느린 대사자입니다.<span class="src">Cornelis 외, 2011, PLOS Genetics</span></li>
+  </ul>
+  <p class="note">이 내용은 일반 정보예요. 카페인에 민감하거나 질환·복용약이 있다면 의사와 상의하세요.</p>
+</section>
+
+<section class="card" id="diffCard" data-tab-panel="analysis" hidden>
+  <h2>🆚 다른 계산기와 뭐가 달라요?</h2>
+  <p class="desc">카페인 계산기와 수면 계산기는 따로따로 있어요. CaffeinGO는 두 가지를 하나로 합쳤습니다.</p>
+  <table class="diff">
+    <tr><th></th><th>일반 카페인 계산기</th><th>수면 계산기</th><th class="me">CaffeinGO</th></tr>
+    <tr><td>알려주는 것</td><td>취침 시 남은 카페인 양</td><td>90분 주기 기준 기상 시간</td><td class="me">취침·기상·총 수면시간 플랜</td></tr>
+    <tr><td>개인화</td><td>반감기 5시간 고정 (직접 입력)</td><td>없음</td><td class="me">몸 기준 계산 (Watson 체수분량 + 대사 속도)</td></tr>
+    <tr><td>카페인 + 수면</td><td>수면 계획 없음</td><td>카페인 반영 안 함</td><td class="me">카페인 곡선과 수면 주기를 하나로 연결</td></tr>
+  </table>
+</section>
+
+<details class="card" id="profileDetails" data-tab-panel="settings" hidden>
+  <summary>내 몸 정보<span class="sub" id="profileSummary"></span></summary>
+  <div style="margin-top:14px">
+    <div class="row3">
+      <div class="field"><label>키 (cm)</label><input id="inH" type="number" min="100" max="230" step="1"></div>
+      <div class="field"><label>몸무게 (kg)</label><input id="inW" type="number" min="25" max="200" step="0.5"></div>
+      <div class="field"><label>나이 (세)</label><input id="inAge" type="number" min="10" max="100" step="1"></div>
+    </div>
+    <div class="row3">
+      <div class="field"><label>성별</label>
+        <div class="seg" id="sexSeg"><button data-sex="m">남</button><button data-sex="f">여</button></div>
+      </div>
+      <div class="field"><label>기상 시간</label><input id="inWake" type="time"></div>
+      <div class="field"><label>취침 시간</label><input id="inBed" type="time"></div>
+    </div>
+    <div class="field"><label>카페인 대사 속도</label>
+      <div class="seg" id="metaSeg"><button data-meta="fast">빠름</button><button data-meta="normal">보통</button><button data-meta="slow">느림</button></div>
+      <p class="derived">빠름 반감기 3.5시간 · 보통 5시간 · 느림 7시간. 오후 커피를 마시고도 잘 잔다면 빠름, 조금만 마셔도 밤에 뒤척인다면 느림일 가능성이 커요. (CYP1A2 유전자 등에 따라 달라집니다)</p>
+    </div>
+    <p class="derived" id="derivedLine"></p>
+  </div>
+</details>
+
+<details class="card" id="modelDetails" data-tab-panel="settings" hidden>
+  <summary>계산 방법<span class="sub">이 앱의 수치가 어떻게 나오는지 궁금하다면</span></summary>
+  <ul class="model" style="margin-top:14px">
+    <li><b>분포용적</b> — Watson 공식으로 체수분량을 구해 카페인이 퍼지는 몸의 부피로 씁니다. 키·몸무게·성별·나이가 모두 반영됩니다.</li>
+    <li><b>흡수</b> — 마신 뒤 45분 동안 농도가 선형으로 올라가 최고점에 닿는다고 가정합니다.</li>
+    <li><b>감소</b> — 이후에는 반감기로 지수 감쇠합니다. 대사 속도에 따라 3.5시간(빠름)·5시간(보통, 60세 이상 6시간)·7시간(느림)을 씁니다. 반감기가 사람마다 3~7시간으로 다르다는 연구 근거가 있어요.</li>
+    <li><b>효과 종료 기준</b> — 혈중 농도 1.0mg/L 아래로 떨어지면 효과가 끝난 것으로 봅니다. 이 수치는 연구에서 직접 제시한 값이 아니라, 취침 시점 잔류 카페인량이 수면과 관련된다는 연구(Drake 2013, Gardiner 2023)에 근거해 정한 이 앱의 실용적 기준입니다.</li>
+    <li><b>최적 시각</b> — 기상 후 90분. 기상 직후 30~45분에 코르티솔이 정점을 찍는 각성 반응이 있어, 그 시기에 카페인을 겹치면 자극이 중첩됩니다 (Clow 외, 2004). 90분 뒤면 코르티솔이 내려가기 시작해요. 다만 습관적 음용자는 내성이 생긴다는 연구도 있어, 권장 기준입니다.</li>
+    <li><b>마감 시각</b> — 아메리카노 1잔(150mg)을 기준으로, 취침 시점 농도가 1.0mg/L 아래가 되는 가장 늦은 시각을 역산합니다.</li>
+    <li><b>최적 수면 플랜</b> — 마신 카페인을 기준으로 농도가 1.0mg/L 아래로 떨어지는 가장 이른 시각을 최적 취침시간으로, 거기에 권장 수면시간 7시간 30분(수면 주기 90분×5번)을 더한 시각을 기상시간으로 제시합니다. 한 수면 주기는 약 90분으로 얕은 잠→깊은 잠→REM이 이어지고, 깊은 잠은 전반부, REM은 후반부에 몰려 있어요 (미국 국립심폐혈액연구소, NHLBI).</li>
+  </ul>
+  <p class="note"><b style="color:var(--text)">출처</b><br>
+Drake 외, 2013, Journal of Clinical Sleep Medicine · Gardiner 외, 2023, Sleep Medicine Reviews · FDA “Spilling the Beans” · EFSA, 2015 · Clow 외, 2004, Neuroscience &amp; Biobehavioral Reviews · Watson 외, 1980, American Journal of Clinical Nutrition · Cornelis 외, 2011, PLOS Genetics · NHLBI, 수면 단계 안내</p>
+  <p class="note">단순화한 모델이라 실제 몸과 다를 수 있습니다. 카페인에 민감하거나 질환·복용약이 있다면 의사와 상의하세요. 이 앱은 의료 조언이 아닙니다.</p>
+</details>
+
+<footer>팀 세송이 · CaffeinGo v1.0.0</footer>
+</div>
+<div class="toast" id="toast"></div>
+<div class="modal-backdrop" id="warnModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="warnTitle">
+    <h3 id="warnTitle">평균 취침시간을 넘길 수 있어요</h3>
+    <p id="warnText"></p>
+    <button type="button" id="warnClose">확인</button>
+  </div>
+</div>
+<script>
+"use strict";
+/* ---------- 상태 ---------- */
+const LS_KEY = "caffeingo_v1";
+const PRESETS = [
+  {label:"아메리카노", mg:150},
+  {label:"카페라떼", mg:150},
+  {label:"콜드브루", mg:200},
+  {label:"에스프레소", mg:75},
+  {label:"캔커피", mg:100},
+  {label:"에너지드링크", mg:150},
+  {label:"녹차", mg:40},
+];
+const THRESH = 1.0, ABS_MIN = 45, STD_DOSE = 150;
+
+function dateKeyFromDate(d){
+  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+}
+function todayKey(){ return dateKeyFromDate(new Date()); }
+let state = load() || {
+  profile:{height:175, weight:70, sex:"m", age:25, wake:"07:00", bed:"23:00", metabolism:"normal"},
+  doses:[{date:todayKey(), time:"08:30", mg:150, label:"아메리카노"}],
+  plan:{enabled:false, paused:false, goalType:"recommended", customGoalMg:250, speed:"slow", caution:false, stageIndex:0, stageStartedAt:todayKey(), extensionDays:0, checkins:{}},
+};
+if (!state.profile.metabolism) state.profile.metabolism = "normal";
+if (!Array.isArray(state.doses)) state.doses = [];
+state.doses.forEach(d => { if (!d.date) d.date = todayKey(); });
+state.plan = Object.assign({enabled:false, paused:false, goalType:"recommended", customGoalMg:250, speed:"slow", caution:false, stageIndex:0, stageStartedAt:todayKey(), extensionDays:0, checkins:{}}, state.plan || {});
+if (!state.plan.checkins) state.plan.checkins = {};
+if (!state.guideMg) state.guideMg = 150;
+function load(){ try{ const s = JSON.parse(localStorage.getItem(LS_KEY)); return s && s.profile ? s : null; }catch(e){ return null; } }
+function save(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){} }
+
+/* ---------- 시간 유틸 ---------- */
+const toMin = s => { const [h,m] = s.split(":").map(Number); return h*60+m; };
+const fmt = mins => { mins = ((Math.round(mins)%1440)+1440)%1440;
+  return String(Math.floor(mins/60)).padStart(2,"0")+":"+String(mins%60).padStart(2,"0"); };
+const fmtDay = mins => { const day = Math.floor(mins/1440);
+  return (day > 0 ? `+${day}일 ` : "") + fmt(mins); };
+const dur = mins => { mins = Math.max(0, Math.round(mins));
+  const h = Math.floor(mins/60), m = mins%60;
+  return h > 0 ? `${h}시간 ${m}분` : `${m}분`; };
+function addDaysKey(key, days){
+  const d = new Date(key + "T00:00:00");
+  d.setDate(d.getDate() + days);
+  return dateKeyFromDate(d);
+}
+function dateLabel(key){
+  const d = new Date(key + "T00:00:00");
+  return (d.getMonth()+1) + "/" + d.getDate();
+}
+function dosesOn(key){ return state.doses.filter(d => d.date === key); }
+function todayDoses(){ return dosesOn(todayKey()); }
+function sumMg(list){ return list.reduce((s,d) => s + (Number(d.mg) || 0), 0); }
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+/* ---------- 카페인 모델 ---------- */
+function tbw(p){
+  return p.sex === "m"
+    ? 2.447 - 0.09156*p.age + 0.1074*p.height + 0.3362*p.weight
+    : -2.097 + 0.1069*p.height + 0.2466*p.weight;
+}
+const halfLife = p => {
+  const m = p.metabolism || "normal";
+  if (m === "fast") return 3.5;
+  if (m === "slow") return 7;
+  return p.age >= 60 ? 6 : 5;
+};
+function modelParams(){
+  const p = state.profile;
+  return {Vd: tbw(p), k: Math.LN2 / halfLife(p)};
+}
+function doseConc(mg, tMin, Vd, k){
+  if (tMin < 0) return 0;
+  const c0 = mg / Vd;
+  if (tMin < ABS_MIN) return c0 * (tMin / ABS_MIN);
+  return c0 * Math.exp(-k * (tMin - ABS_MIN) / 60);
+}
+function totalConcAt(tMin, Vd, k){
+  return todayDoses().reduce((s,d) => s + doseConc(d.mg, tMin - toMin(d.time), Vd, k), 0);
+}
+function totalConcAbs(tMin){
+  const {Vd, k} = modelParams();
+  return totalConcAt(tMin, Vd, k);
+}
+const nowMin = () => { const d = new Date(); return d.getHours()*60 + d.getMinutes(); };
+const bestTime = () => toMin(state.profile.wake) + 90;
+function bedtimeAbs(){
+  const bed = toMin(state.profile.bed), wake = toMin(state.profile.wake);
+  return bed <= wake ? bed + 1440 : bed;
+}
+function cutoffTime(){
+  const {Vd, k} = modelParams();
+  const bed = bedtimeAbs();
+  const budget = THRESH - totalConcAbs(bed);
+  if (budget <= 0) return null;
+  const latest = Math.min(bed - ABS_MIN, bed - ABS_MIN - 60*Math.log((STD_DOSE/Vd)/budget)/k);
+  return latest < 0 ? null : latest;
+}
+function latestDrinkTime(targetAbs, mg, includeToday = true){
+  const {Vd, k} = modelParams();
+  const budget = THRESH - (includeToday ? totalConcAbs(targetAbs) : 0);
+  if (budget <= 0) return null;
+  const peak = mg / Vd;
+  const elapsed = peak <= budget ? ABS_MIN : ABS_MIN + 60 * Math.log(peak / budget) / k;
+  return targetAbs - elapsed;
+}
+function clockLabel(mins){
+  if (mins === null) return "–";
+  if (mins < 0) return "전날 " + fmt(mins);
+  if (mins >= 1440) return "+1일 " + fmt(mins);
+  return fmt(mins);
+}
+function bedtimeLabel(mins){
+  const m = ((mins % 1440) + 1440) % 1440;
+  const h = Math.floor(m / 60), min = m % 60;
+  let label;
+  if (h === 0) label = min === 0 ? "자정" : "새벽 12시";
+  else if (h < 5) label = `새벽 ${h}시`;
+  else if (h < 12) label = `오전 ${h}시`;
+  else if (h === 12) label = "낮 12시";
+  else if (h < 18) label = `오후 ${h - 12}시`;
+  else label = `밤 ${h - 12}시`;
+  return min ? `${label} ${min}분` : label;
+}
+function effectEnd(){
+  const doses = todayDoses();
+  if (!doses.length) return null;
+  const last = Math.max(...doses.map(d => toMin(d.time)));
+  let above = false;
+  for (let t = last + 5; t <= last + 48*60; t += 5){
+    const c = totalConcAbs(t);
+    if (c >= THRESH) above = true;
+    else if (above) return t;
+  }
+  return null;
+}
+
+/* 최적 수면 플랜 — 농도가 기준 아래로 떨어지는 가장 이른 시각 = 취침시간,
+   거기에 권장 수면시간 7시간 30분(수면 주기 5번)을 더한 시각 = 기상시간 */
+const SLEEP_MIN = 450;
+function planBedtime(){
+  const now = nowMin();
+  if (!todayDoses().length || totalConcAbs(now) < THRESH) return now;
+  for (let t = now + 5; t <= now + 48*60; t += 5){
+    if (totalConcAbs(t) < THRESH) return t;
+  }
+  return null;
+}
+function renderPlan(){
+  const bed = planBedtime();
+  if (bed === null){
+    $("planBed").textContent = "–";
+    $("planWake").textContent = "–";
+    $("planSub").textContent = "카페인 농도가 48시간 내로 기준 아래로 떨어지지 않아요. 늦은 시간에 많은 양을 마셨다면 내일 오전까지 영향을 받을 수 있어요.";
+    return;
+  }
+  const wake = bed + SLEEP_MIN, now = nowMin();
+  $("planBed").textContent = fmtDay(bed);
+  $("planWake").textContent = fmtDay(wake);
+  if (!todayDoses().length){
+    $("planSub").textContent = "오늘 마신 카페인이 없어요. 원할 때 주무세요.";
+  } else if (bed <= now){
+    $("planSub").textContent = "지금 농도가 이미 기준 아래예요. 지금 자도 카페인이 수면을 방해하지 않아요.";
+  } else {
+    $("planSub").textContent = `이 시각부터 카페인이 수면을 방해하지 않아요. ${fmtDay(bed)}에 자면 ${fmtDay(wake)}에 일어나는 게 좋아요.`;
+  }
+}
+
+/* ---------- 화면 ---------- */
+const $ = id => document.getElementById(id);
+let toastTimer;
+function toast(msg){
+  const t = $("toast");
+  t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 1600);
+}
+
+function render(){
+  save();
+  renderVerdict();
+  renderPlan();
+  renderSleep();
+  renderBedtimeGuide();
+  renderReductionPlan();
+  renderCompare();
+  renderTimeline();
+  renderDoses();
+  renderProfile();
+  drawGraph();
+}
+
+function activateTab(tab){
+  const valid = ["today", "reduction", "analysis", "settings"];
+  if (!valid.includes(tab)) tab = "today";
+  document.querySelectorAll("[data-tab]").forEach(b => {
+    const on = b.dataset.tab === tab;
+    b.setAttribute("aria-selected", on ? "true" : "false");
+    b.tabIndex = on ? 0 : -1;
+  });
+  document.querySelectorAll("[data-tab-panel]").forEach(el => {
+    el.hidden = el.dataset.tabPanel !== tab;
+  });
+  try{ localStorage.setItem("caffeingo_tab", tab); }catch(e){}
+  requestAnimationFrame(() => {
+    renderTimeline();
+    if (tab === "analysis") drawGraph();
+  });
+}
+
+/* 1. 상태 히어로 — 한눈에 "지금 어떻게 해야 하는지" */
+function renderVerdict(){
+  const card = $("verdictCard"), now = nowMin(), c = totalConcAbs(now);
+  const best = bestTime(), cut = cutoffTime();
+  let cls, title, sub;
+  if (!todayDoses().length){
+    cls = ""; title = "오늘 마신 커피를 기록해 보세요";
+    sub = "아래에서 방금 마신 커피를 누르면 지금 시각으로 바로 기록돼요.";
+  } else if (cut === null || now > cut){
+    cls = "bad"; title = "오늘 마감 시각이 지났어요";
+    sub = `현재 ${c.toFixed(1)}mg/L · 다음 커피는 내일 최적 시각(${fmt(best)})에 마셔보세요.`;
+  } else if (now < best){
+    cls = "wait"; title = `최적 시각까지 ${dur(best - now)} 남았어요`;
+    sub = `${fmt(best)}에 마시면 카페인이 가장 잘 들어요.`;
+  } else {
+    cls = "good"; title = "지금 마셔도 돼요";
+    sub = `현재 ${c.toFixed(1)}mg/L · 마감(${fmt(cut)})까지 ${dur(cut - now)} 남았어요.`;
+  }
+  card.className = "card verdict " + cls;
+  $("vTitle").textContent = title;
+  $("vSub").textContent = sub;
+  // 농도 미터
+  let peak = THRESH * 2;
+  for (let t = 0; t <= 1440; t += 10) peak = Math.max(peak, totalConcAbs(t));
+  const scale = Math.ceil(peak * 1.2 * 2) / 2;
+  $("meterFill").style.width = Math.min(100, c / scale * 100) + "%";
+  $("meterTh").style.left = (THRESH / scale * 100) + "%";
+  $("meterMax").textContent = scale.toFixed(1) + "mg/L";
+}
+
+/* 1-2. 취침 시 예상 — 취침 시각 농도와 수면 판정 */
+function renderSleep(){
+  const bedAbs = bedtimeAbs(), c = totalConcAbs(bedAbs);
+  let cls, label, sub;
+  if (c < THRESH){
+    cls = "good"; label = "수면 양호";
+    sub = "취침 시 카페인이 거의 남지 않아요.";
+  } else if (c < THRESH * 2){
+    cls = "wait"; label = "수면 주의";
+    sub = "뒤척일 수 있어요. 다음엔 조금 일찍 마셔보세요.";
+  } else {
+    cls = "bad"; label = "수면 불편";
+    sub = "잠들기 어려울 수 있어요. 내일은 마감 시각을 지켜보세요.";
+  }
+  $("sleepTime").textContent = bedtimeLabel(bedAbs);
+  $("sleepConc").textContent = c.toFixed(2) + "mg/L";
+  const v = $("sleepVerdict");
+  v.textContent = label; v.className = "s-v " + cls;
+  $("sleepSub").textContent = `${sub} 취침 시 약 ${Math.round(c * modelParams().Vd)}mg 남아요.`;
+}
+
+/* 1-2-2. 평균 취침시간 기준 — 기록할 때마다 취침 시 잔량과 다음 섭취 경고를 계산 */
+function bedtimeWarningInfo(){
+  const bedAbs = bedtimeAbs();
+  const targetAbs = bedAbs <= nowMin() ? bedAbs + 1440 : bedAbs;
+  const {Vd, k} = modelParams();
+  const bedConc = totalConcAbs(bedAbs), lateConc = totalConcAbs(bedAbs + 120);
+  const bedAmount = Math.round(bedConc * Vd), lateAmount = Math.round(lateConc * Vd);
+  const budget = THRESH - totalConcAbs(targetAbs);
+  const unitConc = doseConc(1, targetAbs - nowMin(), Vd, k);
+  const nextLimit = budget <= 0 ? 0 : (unitConc > 0 ? Math.floor(budget / unitConc) : Infinity);
+  return {bedAbs, bedConc, lateConc, bedAmount, lateAmount, nextLimit};
+}
+function showBedtimeWarning(text){
+  $("warnText").textContent = text;
+  $("warnModal").hidden = false;
+  $("warnClose").focus();
+}
+function checkBedtimeWarning(){
+  const info = bedtimeWarningInfo();
+  if (info.bedConc > THRESH){
+    showBedtimeWarning(`지금 기록으로는 평균 취침시간(${state.profile.bed})에 ${info.bedConc.toFixed(2)}mg/L이 남아요. 다음 카페인은 조심해 주세요.`);
+    return;
+  }
+  if (info.nextLimit < STD_DOSE){
+    showBedtimeWarning(`다음에 약 ${Math.max(1, info.nextLimit)}mg 이상 마시면 평균 취침시간(${state.profile.bed})을 넘길 수 있어요. 지금 기록으로는 취침 시 ${info.bedConc.toFixed(2)}mg/L이 남아요.`);
+  }
+}
+function renderBedtimeGuide(){
+  const info = bedtimeWarningInfo();
+  $("avgBedInput").value = state.profile.bed;
+  $("guideBed").textContent = bedtimeLabel(info.bedAbs);
+  $("guideBedConc").textContent = info.bedConc.toFixed(2) + "mg/L";
+  $("guideLateConc").textContent = info.lateConc.toFixed(2) + "mg/L";
+  $("guideTodayTotal").textContent = sumMg(todayDoses()) + "mg";
+  $("guideNextLimit").textContent = info.nextLimit === Infinity ? "여유 있음" : info.nextLimit + "mg";
+  $("guideStatus").textContent = info.bedConc > THRESH ? "넘길 수 있음" : info.nextLimit < STD_DOSE ? "다음 잔 주의" : "괜찮아요";
+  if (info.bedConc > THRESH){
+    $("guideSub").textContent = `오늘 기록 기준으로 평균 취침시간에 ${info.bedConc.toFixed(2)}mg/L이 남아요. 취침시간+2시간에도 ${info.lateConc.toFixed(2)}mg/L이 남을 수 있어요.`;
+  } else if (info.nextLimit < STD_DOSE){
+    $("guideSub").textContent = `오늘 기록 기준으로 평균 취침시간에 ${info.bedConc.toFixed(2)}mg/L이 남아요. 다음에 약 ${Math.max(1, info.nextLimit)}mg 이상 마시면 평균 취침시간을 넘길 수 있어요.`;
+  } else {
+    $("guideSub").textContent = `오늘 기록 기준으로 평균 취침시간에 ${info.bedConc.toFixed(2)}mg/L이 남아요. 지금 기록으로는 취침 무렵 기준 아래예요.`;
+  }
+}
+
+/* 1-3. 내 몸 기준 비교 — 같은 커피, 몸마다 다르게 남는다 */
+function renderCompare(){
+  const p = state.profile, {Vd, k} = modelParams();
+  const avgVd = tbw({height:175, weight:70, sex:"m", age:25});
+  const avgK = Math.LN2 / 5;
+  let t = toMin(p.bed) - 960; // 16:00에 마신 150mg → 취침 시
+  if (t < 0) t += 1440;
+  const myC = doseConc(150, t, Vd, k);
+  const avgC = doseConc(150, t, avgVd, avgK);
+  $("cmpMine").textContent = myC.toFixed(1) + "mg/L";
+  $("cmpAvg").textContent = avgC.toFixed(1) + "mg/L";
+  const same = Math.abs(myC - avgC) < 0.05;
+  $("cmpSub").textContent = same
+    ? "지금은 평균 성인과 같아요. 내 몸 정보나 대사 속도를 바꾸면 차이가 바로 보여요."
+    : myC > avgC
+    ? "내 몸에서는 같은 커피가 평균보다 오래 남아요. 마감 시각을 더 일찍 잡는 게 좋아요."
+    : "내 몸에서는 같은 커피가 평균보다 빨리 빠져나가요. 마감 시각에 여유가 있어요.";
+}
+
+/* 2. 오늘의 타임라인 */
+function renderTimeline(){
+  const el = $("timeline"); el.innerHTML = "";
+  const p = state.profile, wake = toMin(p.wake), bed = bedtimeAbs();
+  const best = bestTime(), cut = cutoffTime();
+  const pct = t => (Math.max(0, Math.min(1440, t)) / 1440 * 100) + "%";
+  const add = (clsName, extra="") => {
+    const d = document.createElement("div");
+    d.className = clsName; d.style.cssText = extra;
+    el.appendChild(d); return d;
+  };
+  add("sleep", `left:${pct(bed)};right:0`);
+  add("sleep", `left:0;width:${pct(wake)}`);
+  const mk = (t, cls, label) => {
+    const d = add("mk " + cls, `left:${pct(t)}`);
+    d.title = label;
+  };
+  mk(wake, "m-wake", "기상 " + p.wake);
+  mk(best, "m-best", "최적 " + fmt(best));
+  if (cut !== null) mk(cut, "m-cut", "마감 " + fmt(cut));
+  mk(bed, "m-bed", "취침 " + bedtimeLabel(bed));
+  todayDoses().forEach(d => {
+    const dot = add("dose", `left:${pct(toMin(d.time))}`);
+    dot.title = `${d.time} ${d.label} ${d.mg}mg`;
+  });
+  const n = add("now", `left:${pct(nowMin())}`);
+  n.title = "지금 " + fmt(nowMin());
+
+  const times = [
+    `<span class="t-wake">기상 ${p.wake}</span>`,
+    `<span class="t-best">최적 ${fmt(best)}</span>`,
+    cut !== null ? `<span class="t-cut">마감 ${fmt(cut)}</span>` : `<span class="t-cut">마감 –</span>`,
+    `<span class="t-bed">취침 ${bedtimeLabel(bed)}</span>`,
+  ];
+  const end = effectEnd();
+  if (end !== null) times.push(`<span>효과 종료 ${fmt(end)}</span>`);
+  $("tlTimes").innerHTML = times.join(" · ");
+}
+
+/* 3. 빠른 기록 — 평균 취침시간 카드 안에서 음료와 잔 수를 함께 선택 */
+function renderCupSeg(){
+  document.querySelectorAll("#cupSeg button").forEach(b =>
+    b.classList.toggle("on", parseInt(b.dataset.cups, 10) === selectedCups));
+}
+function recordSelectedDrink(){
+  const pr = PRESETS[selectedDrink] || PRESETS[0];
+  const d = new Date();
+  const t = String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
+  const mg = pr.mg * selectedCups;
+  const label = selectedCups > 1 ? `${pr.label} ${selectedCups}잔` : pr.label;
+  state.doses.push({date:todayKey(), time:t, mg, label});
+  render();
+  toast(`${label} ${mg}mg 기록됐어요`);
+  checkBedtimeWarning();
+}
+function renderChips(){
+  const box = $("chips"); box.innerHTML = "";
+  PRESETS.forEach((pr, i) => {
+    const b = document.createElement("button");
+    b.className = "chip" + (i === selectedDrink ? " on" : "");
+    b.setAttribute("aria-pressed", i === selectedDrink ? "true" : "false");
+    b.innerHTML = `${pr.label}<small>${pr.mg}mg</small>`;
+    b.onclick = () => { selectedDrink = i; renderChips(); };
+    box.appendChild(b);
+  });
+  const more = document.createElement("button");
+  more.className = "chip more"; more.textContent = "+ 직접 입력";
+  more.onclick = () => {
+    const row = $("customRow"), hidden = row.hidden;
+    row.hidden = !hidden;
+    if (hidden){
+      const d = new Date();
+      $("cTime").value = String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
+    }
+  };
+  box.appendChild(more);
+  renderCupSeg();
+}
+
+function renderDoses(){
+  const box = $("doseList"); box.innerHTML = "";
+  const sorted = [...todayDoses()].sort((a,b) => toMin(a.time) - toMin(b.time));
+  if (!sorted.length){
+    box.innerHTML = '<p class="desc" style="margin:0">아직 기록이 없어요. 음료와 잔 수를 골라 기록해 보세요.</p>';
+    return;
+  }
+  const h = document.createElement("p");
+  h.className = "desc"; h.style.margin = "2px 0 0";
+  h.textContent = `오늘 총 ${sumMg(todayDoses())}mg 기록됨`;
+  box.appendChild(h);
+  sorted.forEach(d => {
+    const idx = state.doses.indexOf(d);
+    const el = document.createElement("div");
+    el.className = "dose";
+    el.innerHTML = `<span>${d.label}</span><span class="m">${d.mg}mg</span>`;
+    const tIn = document.createElement("input");
+    tIn.type = "time"; tIn.value = d.time; tIn.className = "t"; tIn.title = "시간 수정";
+    tIn.onchange = () => { if (tIn.value){ d.time = tIn.value; render(); } };
+    el.prepend(tIn);
+    const del = document.createElement("button");
+    del.textContent = "×"; del.title = "삭제";
+    del.onclick = () => { state.doses.splice(idx,1); render(); };
+    el.appendChild(del);
+    box.appendChild(el);
+  });
+}
+
+/* 4. 내 몸 정보 */
+function renderProfile(){
+  const p = state.profile, {Vd} = modelParams();
+  $("inH").value = p.height; $("inW").value = p.weight; $("inAge").value = p.age;
+  $("inWake").value = p.wake; $("inBed").value = p.bed;
+  document.querySelectorAll("#sexSeg button").forEach(b =>
+    b.classList.toggle("on", b.dataset.sex === p.sex));
+  $("profileSummary").textContent =
+    `${p.height}cm · ${p.weight}kg · ${p.sex==="m"?"남":"여"} · ${p.age}세 · 기상 ${p.wake}`;
+  document.querySelectorAll("#metaSeg button").forEach(b =>
+    b.classList.toggle("on", b.dataset.meta === (p.metabolism || "normal")));
+  const metaLabel = {fast:"빠름", normal:"보통", slow:"느림"}[p.metabolism || "normal"];
+  $("derivedLine").innerHTML =
+    `내 몸 기준 · 체수분량 <b>${Vd.toFixed(1)}L</b> · 카페인 반감기 <b>${halfLife(p)}시간</b> · 대사 <b>${metaLabel}</b>`;
+}
+
+/* 5. 상세 그래프 */
+let hoverT = null;
+let viewOffset = 0; // 그래프 창의 시작 시각(분). 좌우로 밀어 이동
+let selectedDrink = 0;
+let selectedCups = 1;
+const panLimit = t => Math.max(-720, Math.min(1440, t));
+const fmtD = t => {
+  const d = Math.floor(t / 1440), m = ((Math.round(t) % 1440) + 1440) % 1440;
+  const s = String(Math.floor(m/60)).padStart(2,"0") + ":" + String(m%60).padStart(2,"0");
+  return d === 0 ? s : (d > 0 ? `+${d}일 ${s}` : `${d}일 ${s}`);
+};
+function drawGraph(){
+  const cv = $("graph"), tip = $("tip");
+  const dpr = window.devicePixelRatio || 1;
+  const W = cv.clientWidth, H = cv.clientHeight;
+  if (!W) return;
+  cv.width = W*dpr; cv.height = H*dpr;
+  const ctx = cv.getContext("2d"); ctx.scale(dpr,dpr);
+  ctx.clearRect(0,0,W,H);
+
+  const L=46, R=14, T=18, B=32, pw = W-L-R, ph = H-T-B;
+  const t0 = viewOffset, t1 = viewOffset + 1440;
+  let peak = THRESH*2;
+  for (let t=t0; t<=t1; t+=10) peak = Math.max(peak, totalConcAbs(t));
+  const yMax = Math.ceil(peak*1.15*2)/2;
+  const X = t => L + ((t-t0)/1440)*pw, Y = v => T + ph - (v/yMax)*ph;
+
+  const p = state.profile, wake = toMin(p.wake), bed = toMin(p.bed);
+  // 수면 구간: bed → wake (자정을 넘기는 경우 포함)
+  let sLen = (wake - bed + 1440) % 1440; if (sLen === 0) sLen = 1440;
+  ctx.fillStyle = "rgba(122,168,240,.10)";
+  for (let k=-1; k<=1; k++){
+    const s = bed + 1440*k, e = s + sLen;
+    const a = Math.max(s, t0), b = Math.min(e, t1);
+    if (b > a) ctx.fillRect(X(a), T, X(b)-X(a), ph);
+  }
+
+  ctx.strokeStyle = "#2c241b"; ctx.fillStyle = "#8a7c68";
+  ctx.font = "11px sans-serif"; ctx.lineWidth = 1;
+  const step = yMax <= 4 ? 1 : 2;
+  for (let v=0; v<=yMax+1e-9; v+=step){
+    ctx.beginPath(); ctx.moveTo(L,Y(v)); ctx.lineTo(W-R,Y(v)); ctx.stroke();
+    ctx.fillText(v.toFixed(0), 8, Y(v)+4);
+  }
+  for (let h=0; h<=24; h+=3){
+    const t = t0 + h*60, hh = ((Math.floor(t/60))%24+24)%24;
+    ctx.fillText(t === 1440 ? "24시" : hh+"시", X(t)-10, H-10);
+  }
+  ctx.fillText("mg/L", 6, 14);
+
+  ctx.strokeStyle = "#f07a7a"; ctx.setLineDash([6,5]); ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(L,Y(THRESH)); ctx.lineTo(W-R,Y(THRESH)); ctx.stroke();
+  ctx.setLineDash([]);
+
+  const grad = ctx.createLinearGradient(0,T,0,T+ph);
+  grad.addColorStop(0,"rgba(242,169,59,.35)"); grad.addColorStop(1,"rgba(242,169,59,0)");
+  ctx.beginPath();
+  for (let t=t0; t<=t1; t+=5){ const x=X(t), y=Y(totalConcAbs(t)); t===t0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y); }
+  ctx.strokeStyle = "#f2a93b"; ctx.lineWidth = 2.5; ctx.stroke();
+  ctx.lineTo(X(t1), Y(0)); ctx.lineTo(X(t0), Y(0)); ctx.closePath();
+  ctx.fillStyle = grad; ctx.fill();
+
+  const vline = (t, color, dash, label, ly) => {
+    if (t < t0 || t > t1) return;
+    ctx.strokeStyle = color; ctx.setLineDash(dash); ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(X(t),T); ctx.lineTo(X(t),T+ph); ctx.stroke(); ctx.setLineDash([]);
+    if (label){ ctx.fillStyle = color; ctx.font = "bold 11px sans-serif";
+      ctx.fillText(label, Math.min(X(t)+5, W-46), ly || T+14); }
+  };
+  todayDoses().forEach(d => {
+    const t = toMin(d.time), c = totalConcAbs(t);
+    if (t < t0 || t > t1) return;
+    ctx.fillStyle = "#f2a93b";
+    ctx.beginPath(); ctx.arc(X(t), Y(c), 5, 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = "#14110d"; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = "#ab9d89"; ctx.font = "11px sans-serif";
+    ctx.fillText(d.time, X(t)-16, H-10);
+  });
+  vline(bestTime(), "#82c975", [5,4], "최적");
+  const cut = cutoffTime(); if (cut !== null) vline(cut, "#f2a93b", [5,4], "마감", T+30);
+  // 최적 취침 = 농도 곡선과 효과 종료 기준선(1.0)이 만나는 접점
+  const planBed = planBedtime();
+  if (planBed !== null && planBed > nowMin()){
+    vline(planBed, "#7aa8f0", [], "취침", T+46);
+    if (planBed >= t0 && planBed <= t1){
+      ctx.fillStyle = "#7aa8f0";
+      ctx.beginPath(); ctx.arc(X(planBed), Y(THRESH), 6, 0, Math.PI*2); ctx.fill();
+      ctx.strokeStyle = "#14110d"; ctx.lineWidth = 2; ctx.stroke();
+    }
+  }
+
+  const n = nowMin();
+  if (n >= t0 && n <= t1){
+    ctx.strokeStyle = "rgba(244,237,225,.55)"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(X(n),T); ctx.lineTo(X(n),T+ph); ctx.stroke();
+    ctx.fillStyle = "rgba(244,237,225,.8)"; ctx.font = "11px sans-serif";
+    ctx.fillText("지금", Math.min(X(n)+4, W-40), T+ph-6);
+  }
+
+  if (hoverT !== null){
+    const t = Math.max(t0, Math.min(t1, hoverT)), c = totalConcAbs(t);
+    ctx.strokeStyle = "rgba(244,237,225,.35)";
+    ctx.beginPath(); ctx.moveTo(X(t),T); ctx.lineTo(X(t),T+ph); ctx.stroke();
+    ctx.fillStyle = "#f2a93b";
+    ctx.beginPath(); ctx.arc(X(t), Y(c), 5, 0, Math.PI*2); ctx.fill();
+    tip.style.display = "block";
+    tip.innerHTML = `<b>${fmtD(t)}</b> · ${c.toFixed(2)} mg/L · 약 ${Math.round(c * modelParams().Vd)}mg`;
+    let tx = X(t) + 12; if (tx + 130 > cv.parentElement.clientWidth) tx = X(t) - 135;
+    tip.style.left = tx + "px"; tip.style.top = Math.max(0, Y(c) - 44) + "px";
+  } else tip.style.display = "none";
+}
+
+/* ---------- 카페인 줄이기 플랜 ---------- */
+function last7Summary(){
+  const days = [];
+  for (let i = 6; i >= 0; i--){
+    const key = addDaysKey(todayKey(), -i);
+    const list = dosesOn(key);
+    days.push({key, total:sumMg(list), count:list.length});
+  }
+  const recorded = days.filter(d => d.count > 0);
+  const total = days.reduce((s,d) => s + d.total, 0);
+  return {
+    days,
+    recordedDays: recorded.length,
+    total,
+    baseline: recorded.length ? Math.round(total / recorded.length) : 0,
+    average7: Math.round(total / 7),
+  };
+}
+function timeBand(min){
+  if (min >= 300 && min < 660) return "아침";
+  if (min >= 660 && min < 900) return "점심 무렵";
+  if (min >= 900 && min < 1080) return "오후";
+  if (min >= 1080) return "저녁";
+  return "새벽";
+}
+function patternSummary(){
+  const start = addDaysKey(todayKey(), -6);
+  const recent = state.doses.filter(d => d.date >= start);
+  const byLabel = {}, byBand = {};
+  let latest = null, maxDose = 0;
+  recent.forEach(d => {
+    byLabel[d.label] = (byLabel[d.label] || 0) + d.mg;
+    const band = timeBand(toMin(d.time));
+    byBand[band] = (byBand[band] || 0) + d.mg;
+    if (latest === null || toMin(d.time) > toMin(latest)) latest = d.time;
+    maxDose = Math.max(maxDose, d.mg);
+  });
+  const top = obj => Object.entries(obj).sort((a,b) => b[1] - a[1])[0]?.[0] || "아직 없음";
+  return {topLabel:top(byLabel), topBand:top(byBand), latest, maxDose, count:recent.length};
+}
+function round5(n){ return Math.max(0, Math.round(n / 5) * 5); }
+function planGoalMg(summary){
+  const p = state.plan;
+  if (p.goalType === "custom"){
+    const v = parseInt(p.customGoalMg, 10);
+    if (Number.isFinite(v)) return Math.max(0, Math.min(1000, v));
+  }
+  return summary.baseline > 0 ? Math.min(400, round5(summary.baseline)) : 400;
+}
+function stageAction(index, pattern){
+  if (index === 1 && pattern.latest && toMin(pattern.latest) >= 1080){
+    return "가장 늦은 시간대의 음료를 디카페인으로 바꾸거나 조금 앞당겨요";
+  }
+  if (pattern.maxDose >= 200){
+    return "가장 큰 음료를 작은 사이즈로 바꿔요";
+  }
+  if (index % 2 === 0){
+    return "하루 한 잔 중 일부를 디카페인이나 물로 바꿔요";
+  }
+  return "평소 마시는 시간을 조금 앞당겨요";
+}
+function buildStages(summary){
+  if (summary.recordedDays < 3) return [];
+  const baseline = summary.baseline, goal = planGoalMg(summary), pattern = patternSummary();
+  if (baseline <= goal){
+    return [{name:"유지 단계", target:goal, reduction:0, action:"지금 흐름을 무리 없이 유지해요", check:"수면과 컨디션을 함께 확인해요"}];
+  }
+  let step = state.plan.speed === "slow" ? Math.max(10, round5(baseline * 0.05)) : Math.max(20, round5(baseline * 0.10));
+  let count = Math.ceil((baseline - goal) / step);
+  if (count > 8){
+    step = Math.ceil((baseline - goal) / 8 / 5) * 5;
+    count = Math.ceil((baseline - goal) / step);
+  }
+  const stages = [];
+  for (let i = 1; i <= count; i++){
+    const target = i === count ? goal : round5(Math.max(goal, baseline - step * i));
+    if (stages.length && stages[stages.length - 1].target === target) continue;
+    stages.push({
+      name: i === count ? "유지 단계" : i + "단계",
+      target,
+      reduction: baseline - target,
+      action: i === count ? "목표량을 무리 없이 유지해요" : stageAction(i, pattern),
+      check: "두통·피로·졸림·집중 저하가 심하지 않은지 확인해요",
+    });
+  }
+  return stages;
+}
+function stageDays(){ return state.plan.speed === "slow" ? 7 : 4; }
+function currentStageInfo(stages){
+  if (!state.plan.enabled || !stages.length) return null;
+  const idx = Math.min(state.plan.stageIndex || 0, stages.length - 1);
+  const stage = stages[idx];
+  const nextCheck = addDaysKey(state.plan.stageStartedAt || todayKey(), stageDays() + (state.plan.extensionDays || 0));
+  return {idx, stage, nextCheck};
+}
+function gentleSuggestion(summary, target){
+  const list = [...todayDoses()].sort((a,b) => toMin(a.time) - toMin(b.time));
+  const total = sumMg(list);
+  if (!list.length) return "오늘은 마신 음료를 가볍게 기록하는 것부터 시작해요.";
+  const latest = list[list.length - 1];
+  const cut = cutoffTime();
+  if (cut !== null && toMin(latest.time) > cut) return "다음에는 가장 늦은 음료를 디카페인으로 바꿔보세요.";
+  if (list.some(d => d.mg >= 200)) return "다음 큰 음료는 작은 사이즈로 바꿔보세요.";
+  if (target !== null && total > target) return "다음 한 잔은 물이나 카페인 없는 음료로 바꿔보세요.";
+  if (list.length >= 3) return "하루 한 잔 중 일부를 디카페인으로 바꿔보세요.";
+  return "지금 흐름을 유지하면서 취침 전 시간만 살펴보세요.";
+}
+function renderReductionPlan(){
+  const summary = last7Summary(), pattern = patternSummary(), stages = buildStages(summary);
+  const goal = planGoalMg(summary), info = currentStageInfo(stages);
+  const todayTotal = sumMg(todayDoses());
+  const target = info ? info.stage.target : (summary.recordedDays >= 3 ? goal : null);
+
+  document.querySelectorAll("#goalTypeSeg button").forEach(b => b.classList.toggle("on", b.dataset.goal === state.plan.goalType));
+  document.querySelectorAll("#speedSeg button").forEach(b => b.classList.toggle("on", b.dataset.speed === state.plan.speed));
+  $("customGoal").value = state.plan.customGoalMg;
+  $("cautionCheck").checked = !!state.plan.caution;
+  $("cautionNote").textContent = state.plan.caution || state.profile.age < 20
+    ? "해당하는 경우 목표량을 정하기 전에 전문가와 먼저 상의해 주세요."
+    : "필요하면 나중에 바꿀 수 있어요.";
+
+  $("baselineBox").innerHTML =
+    `<p class="desc" style="margin:0">기록된 ${summary.recordedDays}일 평균 <b style="color:var(--amber)">${summary.baseline}mg</b> · 7일 전체 평균 ${summary.average7}mg</p>` +
+    `<p class="desc" style="margin:6px 0 0">주요 음료 ${escapeHtml(pattern.topLabel)} · 자주 마시는 시간 ${escapeHtml(pattern.topBand)}${pattern.latest ? " · 가장 늦은 기록 " + pattern.latest : ""}</p>` +
+    `<div class="plan-days">${summary.days.map(d => `<div class="plan-day ${d.key === todayKey() ? "today" : ""}">${dateLabel(d.key)}<b>${d.count ? d.total + "mg" : "기록 없음"}</b></div>`).join("")}</div>` +
+    (summary.recordedDays < 3 ? `<p class="note">기준선을 만들려면 먼저 며칠간 음료와 시간을 기록해 주세요. 기록이 모이면 개인 기록을 바탕으로 초기 제안을 보여드릴게요.</p>` : `<p class="note">기준선은 최근 7일 중 기록된 날의 평균으로 계산했어요. 목표량은 초기 제안이며 언제든 바꿀 수 있어요.</p>`);
+
+  const drinks = [...todayDoses()].sort((a,b) => toMin(a.time) - toMin(b.time));
+  const drinkText = drinks.length ? drinks.map(d => `${d.time} ${escapeHtml(d.label)} ${d.mg}mg`).join(" · ") : "아직 기록이 없어요";
+  let remainText = "기준선을 기록하는 중이에요";
+  if (target !== null){
+    remainText = todayTotal <= target
+      ? `오늘 목표까지 ${target - todayTotal}mg 남았어요`
+      : `오늘은 목표보다 ${todayTotal - target}mg 더 기록됐어요. 다음 점검에서 속도를 조정할 수 있어요`;
+  }
+  let progress = 0;
+  if (summary.baseline > goal && target !== null) progress = Math.max(0, Math.min(100, (summary.baseline - target) / (summary.baseline - goal) * 100));
+  else if (summary.recordedDays >= 3) progress = 100;
+  $("planToday").innerHTML =
+    `<h3>오늘의 목표</h3>` +
+    `<div class="s-row"><div><p class="lbl">오늘 섭취량</p><p class="big">${todayTotal}mg</p></div><div><p class="lbl">오늘 목표</p><p class="big">${target === null ? "기록 중" : target + "mg"}</p></div><div><p class="lbl">현재 단계</p><p class="big">${info ? info.stage.name : "준비 중"}</p></div></div>` +
+    `<div class="plan-progress" aria-label="감량 진행률"><i style="width:${progress}%"></i></div>` +
+    `<p class="desc" style="margin:0">🌱 ${remainText}</p>` +
+    `<p class="desc" style="margin:6px 0 0">오늘 기록: ${drinkText}</p>` +
+    `<p class="desc" style="margin:6px 0 0">다음 선택: ${gentleSuggestion(summary, target)}</p>` +
+    (info ? `<p class="desc" style="margin:6px 0 0">다음 점검일: ${dateLabel(info.nextCheck)}${state.plan.paused ? " · 지금은 잠시 쉬는 중이에요" : ""}</p>` : "");
+
+  const controls = $("planControls");
+  controls.innerHTML = "";
+  const addBtn = (text, cls, fn, disabled=false) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "plan-btn " + cls; b.textContent = text; b.disabled = disabled;
+    b.onclick = fn; controls.appendChild(b); return b;
+  };
+  if (summary.recordedDays < 3){
+    addBtn("기준선 기록 중", "sub", () => {}, true);
+  } else if (!state.plan.enabled){
+    addBtn("플랜 시작하기", "", () => {
+      state.plan.enabled = true; state.plan.paused = false; state.plan.stageIndex = 0;
+      state.plan.stageStartedAt = todayKey(); state.plan.extensionDays = 0; save(); renderReductionPlan();
+      toast("감량 여정을 시작했어요");
+    });
+  } else if (state.plan.paused){
+    addBtn("다시 이어가기", "", () => {
+      state.plan.paused = false; state.plan.stageStartedAt = todayKey(); save(); renderReductionPlan();
+    });
+  } else {
+    addBtn("일시 정지", "sub", () => { state.plan.paused = true; save(); renderReductionPlan(); });
+    addBtn("현재 단계 더 유지하기", "sub", () => {
+      state.plan.extensionDays = (state.plan.extensionDays || 0) + stageDays(); save(); renderReductionPlan();
+    });
+    if (info && info.idx < stages.length - 1){
+      addBtn("다음 단계로", "", () => {
+        state.plan.stageIndex = info.idx + 1; state.plan.stageStartedAt = todayKey(); state.plan.extensionDays = 0; save(); renderReductionPlan();
+      });
+    }
+  }
+
+  if (summary.recordedDays < 3){
+    $("planStages").innerHTML = `<div class="stage-list"><div class="stage current"><span class="st-name">기준 기록</span><span class="st-goal">기록 중</span><span>음료와 시간을 빠짐없이 입력해 주세요<span class="st-check">기록이 모이면 단계별 초기 제안을 만들어요</span></span><span class="st-status">🌱 진행 중</span></div></div>`;
+  } else {
+    $("planStages").innerHTML = `<div class="stage-list">${stages.map((s,i) => {
+      const status = !state.plan.enabled ? "대기" : i < info.idx ? "지나온 단계" : i === info.idx ? (state.plan.paused ? "쉬는 중" : "진행 중") : "대기";
+      const icon = status === "진행 중" ? "🌱" : status === "지나온 단계" ? "✓" : status === "쉬는 중" ? "⏸" : "·";
+      return `<div class="stage ${i === (info?.idx ?? -1) ? "current" : ""} ${status === "지나온 단계" ? "done" : ""}"><span class="st-name">${s.name}</span><span class="st-goal">${s.target}mg</span><span>${s.action}<span class="st-check">기준선보다 ${s.reduction}mg 적음 · ${s.check}</span></span><span class="st-status">${icon} ${status}</span></div>`;
+    }).join("")}</div>`;
+  }
+
+  renderCheckin(info);
+}
+function renderCheckin(info){
+  const box = $("checkinBox");
+  if (!state.plan.enabled){
+    box.innerHTML = "";
+    return;
+  }
+  const key = todayKey();
+  const c = state.plan.checkins[key] || {mood:"", symptoms:[]};
+  const moods = ["괜찮아요", "보통이에요", "조금 힘들어요"];
+  const symptoms = ["두통", "피로", "졸림", "집중 저하", "없음"];
+  box.innerHTML =
+    `<div class="plan-box" style="margin-top:12px"><h3>오늘의 체크인</h3>` +
+    `<p class="desc" style="margin:0">오늘 컨디션을 가볍게 남겨 주세요. 불편하면 현재 단계를 더 유지할 수 있어요.</p>` +
+    `<div class="check-row">${moods.map(m => `<button type="button" class="check-chip ${c.mood === m ? "on" : ""}" data-mood="${m}">${m}</button>`).join("")}</div>` +
+    `<div class="check-row">${symptoms.map(s => `<label class="check-label"><input type="checkbox" data-symptom="${s}" ${c.symptoms.includes(s) ? "checked" : ""}>${s}</label>`).join("")}</div>` +
+    `<p class="desc" id="checkinNote" style="margin:8px 0 0"></p></div>`;
+  const saveCheckin = next => {
+    state.plan.checkins[key] = next; save(); renderReductionPlan();
+  };
+  box.querySelectorAll("[data-mood]").forEach(b => b.addEventListener("click", () => saveCheckin({mood:b.dataset.mood, symptoms:c.symptoms || []})));
+  box.querySelectorAll("[data-symptom]").forEach(input => input.addEventListener("change", () => {
+    let next = [...box.querySelectorAll("[data-symptom]:checked")].map(x => x.dataset.symptom);
+    if (next.includes("없음") && next.length > 1) next = next.filter(s => s !== "없음");
+    saveCheckin({mood:c.mood || "", symptoms:next});
+  }));
+  const hasDiscomfort = (c.symptoms || []).some(s => s !== "없음") || c.mood === "조금 힘들어요";
+  const note = box.querySelector("#checkinNote");
+  if (note) note.textContent = hasDiscomfort ? "오늘은 속도를 늦춰도 괜찮아요. 위의 ‘현재 단계 더 유지하기’를 눌러 다음 점검일을 늦출 수 있어요." : "기록해 주셔서 고마워요. 오늘의 흐름을 그대로 이어가면 돼요.";
+}
+
+/* ---------- 입력 바인딩 ---------- */
+function bindInputs(){
+  document.querySelectorAll("[data-tab]").forEach(b =>
+    b.addEventListener("click", () => activateTab(b.dataset.tab)));
+  const upd = key => e => {
+    let v = e.target.value;
+    if (key==="height"||key==="weight"||key==="age") v = parseFloat(v) || state.profile[key];
+    state.profile[key] = v; render();
+  };
+  $("inH").addEventListener("change", upd("height"));
+  $("inW").addEventListener("change", upd("weight"));
+  $("inAge").addEventListener("change", upd("age"));
+  $("inWake").addEventListener("change", upd("wake"));
+  $("inBed").addEventListener("change", upd("bed"));
+  $("avgBedInput").addEventListener("change", e => {
+    if (e.target.value){ state.profile.bed = e.target.value; render(); }
+  });
+  $("warnClose").addEventListener("click", () => { $("warnModal").hidden = true; });
+  $("warnModal").addEventListener("click", e => { if (e.target === $("warnModal")) $("warnModal").hidden = true; });
+  document.querySelectorAll("#sexSeg button").forEach(b =>
+    b.addEventListener("click", () => { state.profile.sex = b.dataset.sex; render(); }));
+  document.querySelectorAll("#metaSeg button").forEach(b =>
+    b.addEventListener("click", () => { state.profile.metabolism = b.dataset.meta; render(); }));
+  document.querySelectorAll("#goalTypeSeg button").forEach(b =>
+    b.addEventListener("click", () => { state.plan.goalType = b.dataset.goal; save(); renderReductionPlan(); }));
+  document.querySelectorAll("#speedSeg button").forEach(b =>
+    b.addEventListener("click", () => { state.plan.speed = b.dataset.speed; save(); renderReductionPlan(); }));
+  $("customGoal").addEventListener("change", e => {
+    const v = parseInt(e.target.value, 10);
+    if (Number.isFinite(v)) state.plan.customGoalMg = Math.max(0, Math.min(1000, v));
+    state.plan.goalType = "custom"; save(); renderReductionPlan();
+  });
+  $("cautionCheck").addEventListener("change", e => {
+    state.plan.caution = e.target.checked; save(); renderReductionPlan();
+  });
+
+  document.querySelectorAll("#cupSeg button").forEach(b =>
+    b.addEventListener("click", () => { selectedCups = parseInt(b.dataset.cups, 10) || 1; renderCupSeg(); }));
+  $("recordBtn").addEventListener("click", recordSelectedDrink);
+
+  $("cAdd").addEventListener("click", () => {
+    const time = $("cTime").value;
+    const mg = parseInt($("cMg").value, 10);
+    if (!time){ toast("마신 시간을 입력해 주세요"); return; }
+    if (!mg || mg < 1){ toast("카페인 함량(mg)을 입력해 주세요"); return; }
+    state.doses.push({date:todayKey(), time, mg, label:"직접 입력"});
+    $("cMg").value = "";
+    render();
+    toast(`${time} ${mg}mg 기록됐어요`);
+    checkBedtimeWarning();
+  });
+
+  const cv = $("graph");
+  const pwOf = () => cv.getBoundingClientRect().width - 46 - 14;
+  const posToT = clientX => {
+    const r = cv.getBoundingClientRect();
+    const t = viewOffset + (clientX - r.left - 46) / pwOf() * 1440;
+    return Math.max(viewOffset, Math.min(viewOffset + 1440, t));
+  };
+  const syncPanUI = () => { $("panToday").hidden = viewOffset === 0; };
+  const panBy = d => {
+    viewOffset = panLimit(viewOffset + d); hoverT = null;
+    drawGraph(); syncPanUI();
+  };
+  $("panL").addEventListener("click", () => panBy(-360));
+  $("panR").addEventListener("click", () => panBy(360));
+  $("panToday").addEventListener("click", () => panBy(-viewOffset));
+  let dragX = null, dragOff = 0, dragMoved = false;
+  cv.addEventListener("pointerdown", e => {
+    dragX = e.clientX; dragOff = viewOffset; dragMoved = false;
+    if (cv.setPointerCapture) try{ cv.setPointerCapture(e.pointerId); }catch(_){}
+  });
+  cv.addEventListener("pointermove", e => {
+    if (dragX === null){
+      if (e.pointerType === "mouse"){ hoverT = posToT(e.clientX); drawGraph(); }
+      return;
+    }
+    const dx = e.clientX - dragX;
+    if (Math.abs(dx) > 10) dragMoved = true;
+    if (dragMoved){
+      hoverT = null;
+      const pw = pwOf();
+      if (pw > 0) viewOffset = Math.round(panLimit(dragOff - dx / pw * 1440) / 5) * 5;
+      drawGraph(); syncPanUI();
+    }
+  });
+  cv.addEventListener("pointerup", e => {
+    if (dragX !== null && !dragMoved && e.pointerType !== "mouse"){
+      hoverT = posToT(e.clientX); drawGraph();
+    }
+    dragX = null;
+  });
+  cv.addEventListener("pointercancel", () => { dragX = null; });
+  cv.addEventListener("pointerleave", () => {
+    if (dragX === null){ hoverT = null; drawGraph(); }
+  });
+  window.addEventListener("resize", () => { renderTimeline(); drawGraph(); });
+}
+
+renderChips();
+bindInputs();
+activateTab(localStorage.getItem("caffeingo_tab") || "today");
+render();
+</script>
+</body>
+</html>
