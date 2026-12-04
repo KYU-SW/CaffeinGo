@@ -12,7 +12,7 @@
 
 `index.html`을 브라우저로 열면 바로 쓸 수 있다. 서버도 설치도 필요 없다. 기록은 브라우저 localStorage에 저장된다.
 
-- Render:
+- Render:https://caffeingo-1.onrender.com/
 - GitHub Pages: https://billionkk.github.io/CaffeinGO/
 
 GitHub Pages는 Branch `main`, 폴더 `/(root)`로 공개한다. Render는 정적 사이트로 루트의 `index.html`을 배포한다.
